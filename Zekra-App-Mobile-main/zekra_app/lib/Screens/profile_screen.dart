@@ -1,9 +1,8 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:zekra_app/Cache_Helper/cache_helper.dart';
 import 'package:zekra_app/Widgets/custom_app_bar.dart';
 import 'package:zekra_app/Widgets/custom_drawer.dart';
 import 'package:zekra_app/Widgets/islamic_pattern_painter.dart';
-import 'package:zekra_app/network/dio_helper.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -17,300 +16,137 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String name = "—";
   String gender = "—";
   String email = "—";
-
   bool _loading = true;
-  bool _savingName = false;
-  bool _changingPassword = false;
 
   final Color _gold = const Color(0xFFD7B46A);
   final Color _deepGreen = const Color(0xFF0B3B2E);
-  final Color _teal = const Color(0xFF0E6B5B);
 
   @override
   void initState() {
     super.initState();
-    _fetchMe();
+    _loadLocalUser();
   }
 
-  String _genderToArabic(String? g) {
-    if (g == null) return "—";
-    if (g.toLowerCase() == 'male') return "ذكر";
-    if (g.toLowerCase() == 'female') return "أنثى";
-    return g;
-  }
-
-  InputDecoration _dialogInputDecoration(String hint) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(color: Colors.white.withOpacity(0.6)),
-      filled: true,
-      fillColor: Colors.white.withOpacity(0.06),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: _gold.withOpacity(0.35)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: _gold.withOpacity(0.25)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(
-          color: _gold.withOpacity(0.65),
-          width: 1.2,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _fetchMe() async {
-    setState(() => _loading = true);
-
-    try {
-      final res = await DioHelper.get(path: '/user-auth/me');
-
-      // Expected: { data: { ...user... }, statusCode: 200, message: "" }
-      final body = res.data;
-      final userJson = body?['data'] as Map<String, dynamic>?;
-
-      if (userJson != null) {
-        setState(() {
-          name = (userJson['name'] ?? '—').toString();
-          email = (userJson['email'] ?? '—').toString();
-          gender = _genderToArabic(userJson['gender']?.toString());
-        });
-      }
-    } on DioException catch (e) {
-      final msg = e.response?.data?['message']?.toString() ??
-          'حدث خطأ أثناء تحميل بيانات المستخدم';
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: _deepGreen,
-            content: Text(msg),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _updateNameOnServer(String newName) async {
-    setState(() => _savingName = true);
-
-    try {
-      await DioHelper.patch(
-        path: '/user-auth/me',
-        data: {'name': newName},
-      );
-
-      setState(() => name = newName);
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: _deepGreen,
-          content: const Text('تم تحديث الاسم بنجاح'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    } on DioException catch (e) {
-      final msg =
-          e.response?.data?['message']?.toString() ?? 'فشل تحديث الاسم';
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: _deepGreen,
-          content: Text(msg),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _savingName = false);
-    }
+  void _loadLocalUser() {
+    final savedName = CacheHelper.getData(key: 'user_name')?.toString();
+    final savedEmail = CacheHelper.getData(key: 'user_email')?.toString();
+    final savedGender = CacheHelper.getData(key: 'user_gender')?.toString();
+    setState(() {
+      name = (savedName != null && savedName.isNotEmpty) ? savedName : "مستخدم ذكرى";
+      email = (savedEmail != null && savedEmail.isNotEmpty) ? savedEmail : "—";
+      gender = (savedGender != null && savedGender.isNotEmpty) ? savedGender : "—";
+      _loading = false;
+    });
   }
 
   Future<void> _editNameDialog() async {
-    final controller = TextEditingController(text: name);
-
+    final controller = TextEditingController(text: name == "—" ? "" : name);
     final newName = await showDialog<String>(
       context: context,
-      barrierDismissible: true,
-      builder: (context) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: AlertDialog(
-            backgroundColor: const Color(0xFF0D2E26),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
-            title: Text(
-              "تعديل الاسم",
-              style: TextStyle(color: _gold, fontWeight: FontWeight.w800),
-            ),
-            content: TextField(
-              controller: controller,
-              style: const TextStyle(color: Colors.white),
-              cursorColor: _gold,
-              decoration: _dialogInputDecoration("اكتب الاسم الجديد"),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(
-                  "إلغاء",
-                  style: TextStyle(color: Colors.white.withOpacity(0.75)),
-                ),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _gold,
-                  foregroundColor: _deepGreen,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () => Navigator.pop(context, controller.text.trim()),
-                child: const Text("حفظ"),
-              ),
-            ],
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: const Color(0xFF0D2E26),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text("تعديل الاسم", style: TextStyle(color: _gold, fontWeight: FontWeight.w800)),
+          content: TextField(
+            controller: controller,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(hintText: "اكتب الاسم الجديد", hintStyle: TextStyle(color: Colors.white.withOpacity(0.6))),
           ),
-        );
-      },
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text("إلغاء", style: TextStyle(color: Colors.white70))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _gold, foregroundColor: _deepGreen),
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: const Text("حفظ"),
+            ),
+          ],
+        ),
+      ),
     );
-
-    if (newName != null && newName.isNotEmpty && newName != name) {
-      await _updateNameOnServer(newName);
-    }
-  }
-
-  Future<void> _changePasswordOnServer(String newPassword) async {
-    setState(() => _changingPassword = true);
-
-    try {
-      await DioHelper.post(
-        path: '/user-auth/change-password',
-        data: {'newPassword': newPassword},
-      );
-
+    if (newName != null && newName.isNotEmpty) {
+      await CacheHelper.putData(key: 'user_name', value: newName);
+      setState(() => name = newName);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: _deepGreen,
-          content: const Text('تم تغيير كلمة المرور بنجاح'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    } on DioException catch (e) {
-      final msg =
-          e.response?.data?['message']?.toString() ?? 'فشل تغيير كلمة المرور';
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: _deepGreen,
-          content: Text(msg),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _changingPassword = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: _deepGreen, content: const Text('تم تحديث الاسم بنجاح')));
     }
   }
 
   Future<void> _changePasswordDialog() async {
-    final passController = TextEditingController();
-    final confirmController = TextEditingController();
+    final passCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
     final formKey = GlobalKey<FormState>();
-
     final ok = await showDialog<bool>(
       context: context,
-      barrierDismissible: true,
-      builder: (context) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: AlertDialog(
-            backgroundColor: const Color(0xFF0D2E26),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: const Color(0xFF0D2E26),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text("تغيير كلمة المرور", style: TextStyle(color: _gold, fontWeight: FontWeight.w800)),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: passCtrl,
+                  obscureText: true,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(hintText: "كلمة المرور الجديدة", hintStyle: TextStyle(color: Colors.white.withOpacity(0.6))),
+                  validator: (v) => (v == null || v.trim().length < 6) ? 'يجب أن تكون 6 أحرف على الأقل' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: confirmCtrl,
+                  obscureText: true,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(hintText: "تأكيد كلمة المرور", hintStyle: TextStyle(color: Colors.white.withOpacity(0.6))),
+                  validator: (v) => (v != passCtrl.text) ? 'كلمتا المرور غير متطابقتين' : null,
+                ),
+              ],
             ),
-            title: Text(
-              "تغيير كلمة المرور",
-              style: TextStyle(color: _gold, fontWeight: FontWeight.w800),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("إلغاء", style: TextStyle(color: Colors.white70))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _gold, foregroundColor: _deepGreen),
+              onPressed: () { if (formKey.currentState!.validate()) Navigator.pop(context, true); },
+              child: const Text("حفظ"),
             ),
-            content: Form(
-              key: formKey,
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      await CacheHelper.putData(key: 'user_password', value: passCtrl.text.trim());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: _deepGreen, content: const Text('تم تغيير كلمة المرور بنجاح')));
+    }
+  }
+
+  Widget _tile(String title, String value, IconData icon) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Colors.white.withOpacity(0.06), borderRadius: BorderRadius.circular(18), border: Border.all(color: _gold.withOpacity(0.18))),
+        child: Row(
+          children: [
+            Icon(icon, color: _gold, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
               child: Column(
-                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextFormField(
-                    controller: passController,
-                    obscureText: true,
-                    style: const TextStyle(color: Colors.white),
-                    cursorColor: _gold,
-                    decoration: _dialogInputDecoration("كلمة المرور الجديدة"),
-                    validator: (v) {
-                      final s = (v ?? '').trim();
-                      if (s.isEmpty) return 'من فضلك أدخل كلمة المرور';
-                      if (s.length < 6) {
-                        return 'كلمة المرور يجب أن تكون 6 أحرف على الأقل';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: confirmController,
-                    obscureText: true,
-                    style: const TextStyle(color: Colors.white),
-                    cursorColor: _gold,
-                    decoration: _dialogInputDecoration("تأكيد كلمة المرور"),
-                    validator: (v) {
-                      final s = (v ?? '').trim();
-                      if (s.isEmpty) return 'من فضلك أكد كلمة المرور';
-                      if (s != passController.text.trim()) {
-                        return 'كلمتا المرور غير متطابقتين';
-                      }
-                      return null;
-                    },
-                  ),
+                  Text(title, style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 13)),
+                  const SizedBox(height: 4),
+                  Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
                 ],
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(
-                  "إلغاء",
-                  style: TextStyle(color: Colors.white.withOpacity(0.75)),
-                ),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _gold,
-                  foregroundColor: _deepGreen,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () {
-                  if (formKey.currentState!.validate()) {
-                    Navigator.pop(context, true);
-                  }
-                },
-                child: const Text("حفظ"),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-
-    if (ok == true) {
-      await _changePasswordOnServer(passController.text.trim());
-    }
-  }
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -320,133 +156,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: _deepGreen,
         appBar: ZekraAppBar(title: "الملف الشخصي"),
         drawer: const CustomDrawer(),
-        extendBodyBehindAppBar: true,
         body: Stack(
           children: [
-            Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  colors: [
-                    Color(0xFF0B3B2E),
-                    Color(0xFF0A2A22),
-                    Color(0xFF081F19),
-                  ],
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: Opacity(
-                opacity: 0.10,
-                child: CustomPaint(
-                  painter: IslamicPatternPainter(color: _gold),
-                ),
-              ),
-            ),
+            Positioned.fill(child: Opacity(opacity: 0.10, child: CustomPaint(painter: IslamicPatternPainter(color: _gold)))),
             SafeArea(
               child: _loading
-                  ? Center(
-                      child: CircularProgressIndicator(color: _gold),
-                    )
+                  ? Center(child: CircularProgressIndicator(color: _gold))
                   : SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+                      padding: const EdgeInsets.all(18),
                       child: Column(
                         children: [
-                          const SizedBox(height: 10),
-
-                          _ProfileInfoTile(
-                            title: "الاسم",
-                            value: name,
-                            icon: Icons.badge_outlined,
-                            gold: _gold,
-                          ),
-                          const SizedBox(height: 12),
-                          _ProfileInfoTile(
-                            title: "النوع",
-                            value: gender,
-                            icon: Icons.wc_outlined,
-                            gold: _gold,
-                          ),
-                          const SizedBox(height: 12),
-                          _ProfileInfoTile(
-                            title: "البريد الإلكتروني",
-                            value: email,
-                            icon: Icons.mail_outline,
-                            gold: _gold,
-                          ),
-
-                          const SizedBox(height: 22),
-
+                          _tile("الاسم", name, Icons.badge_outlined),
+                          _tile("النوع", gender, Icons.wc_outlined),
+                          _tile("البريد الإلكتروني", email, Icons.mail_outline),
+                          const SizedBox(height: 20),
                           SizedBox(
                             width: double.infinity,
-                            height: 52,
+                            height: 50,
                             child: ElevatedButton.icon(
-                              onPressed: _savingName ? null : _editNameDialog,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _gold,
-                                foregroundColor: _deepGreen,
-                                elevation: 10,
-                                shadowColor: Colors.black.withOpacity(0.35),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
-                              ),
-                              icon: _savingName
-                                  ? SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: _deepGreen,
-                                      ),
-                                    )
-                                  : const Icon(Icons.edit),
-                              label: Text(
-                                _savingName ? "جارٍ الحفظ..." : "تعديل الاسم",
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 16,
-                                ),
-                              ),
+                              onPressed: _editNameDialog,
+                              style: ElevatedButton.styleFrom(backgroundColor: _gold, foregroundColor: _deepGreen, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                              icon: const Icon(Icons.edit),
+                              label: const Text("تعديل الاسم", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                             ),
                           ),
-
                           const SizedBox(height: 12),
-
                           SizedBox(
                             width: double.infinity,
-                            height: 52,
+                            height: 50,
                             child: OutlinedButton.icon(
-                              onPressed: _changingPassword
-                                  ? null
-                                  : _changePasswordDialog,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: _gold,
-                                side: BorderSide(color: _gold.withOpacity(0.55)),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
-                              ),
-                              icon: _changingPassword
-                                  ? SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: _gold,
-                                      ),
-                                    )
-                                  : const Icon(Icons.lock_reset),
-                              label: Text(
-                                _changingPassword
-                                    ? "جارٍ التغيير..."
-                                    : "تغيير كلمة المرور",
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 16,
-                                ),
-                              ),
+                              onPressed: _changePasswordDialog,
+                              style: OutlinedButton.styleFrom(foregroundColor: _gold, side: BorderSide(color: _gold.withOpacity(0.55)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                              icon: const Icon(Icons.lock_reset),
+                              label: const Text("تغيير كلمة المرور", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                             ),
                           ),
                         ],
@@ -455,78 +197,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ProfileInfoTile extends StatelessWidget {
-  const _ProfileInfoTile({
-    required this.title,
-    required this.value,
-    required this.icon,
-    required this.gold,
-  });
-
-  final String title;
-  final String value;
-  final IconData icon;
-  final Color gold;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.06),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: gold.withOpacity(0.18)),
-        boxShadow: [
-          BoxShadow(
-            blurRadius: 14,
-            offset: const Offset(0, 8),
-            color: Colors.black.withOpacity(0.16),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              color: gold.withOpacity(0.14),
-              border: Border.all(color: gold.withOpacity(0.25)),
-            ),
-            child: Icon(icon, color: gold, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.75),
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 15,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
