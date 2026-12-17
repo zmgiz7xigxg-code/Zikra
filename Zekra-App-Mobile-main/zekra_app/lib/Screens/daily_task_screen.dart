@@ -1,12 +1,11 @@
-import 'package:dio/dio.dart';
+import 'dart:convert';
 import 'package:flutter/material.dart';
-// import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zekra_app/Models/daily_task_zekr_model.dart';
 import 'package:zekra_app/Widgets/custom_app_bar.dart';
 import 'package:zekra_app/Widgets/custom_drawer.dart';
 import 'package:zekra_app/Widgets/daily_task_widget.dart';
 import 'package:zekra_app/Widgets/zekra_background.dart';
-import 'package:zekra_app/network/dio_helper.dart';
 
 class DailyTasksScreen extends StatefulWidget {
   const DailyTasksScreen({super.key});
@@ -19,9 +18,7 @@ class DailyTasksScreen extends StatefulWidget {
 
 class _DailyTasksScreenState extends State<DailyTasksScreen> {
   final List<DailyTaskModel> _tasks = [];
-
   bool _loading = true;
-  String? _error;
 
   @override
   void initState() {
@@ -30,132 +27,68 @@ class _DailyTasksScreenState extends State<DailyTasksScreen> {
   }
 
   String _todayYyyyMmDd() => DateTime.now().toIso8601String().split('T').first;
-Future<void> _fetchTodayTasks() async {
-  setState(() {
-    _loading = true;
-    _error = null;
-  });
 
-  try {
-    final date = _todayYyyyMmDd();
-    print('Fetching tasks for date: $date');
-
-    final res = await DioHelper.get(
-      path: '/tasks',
-      query: {'date': date},
-    );
-
-    final body = res.data;
-    final data = body?['data'];
-    print('Fetched tasks data: $data');
-
-    // Your API returns an OBJECT not a LIST:
-    // { userId, date, flags: { key: {done, title}, ... } }
-    final Map<String, dynamic>? dataMap =
-        (data is Map) ? Map<String, dynamic>.from(data as Map) : null;
-
-    final Map<String, dynamic>? flags =
-        (dataMap?['flags'] is Map) ? Map<String, dynamic>.from(dataMap!['flags'] as Map) : null;
-
-    if (flags == null) {
-      setState(() => _tasks..clear());
-      return;
-    }
-
-    final tasks = <DailyTaskModel>[];
-
-    flags.forEach((key, value) {
-      if (value is Map) {
-        final v = Map<String, dynamic>.from(value as Map);
-
-        final title = (v['title'] ?? key).toString();
-        final doneRaw = v['done'];
-        final isDone = doneRaw == 1 || doneRaw == true || doneRaw == '1';
-
-        // Adjust these field names to match your DailyTaskModel
-        final t = DailyTaskModel(
-          name: title,
-          keyName: key,
-          isDone: isDone,
-          // If you have an id/key field in the model, store it:
-          // id: key,
-        );
-        print(t.keyName); 
-        tasks.add(t);
-      }
+  Future<void> _fetchTodayTasks() async {
+    setState(() {
+      _loading = true;
     });
 
-    // Optional: keep a stable order in UI
-    const order = [
-      'fajr',
-      'duha',
-      'azkarAlSabah',
-      'duhr',
-      'asr',
-      'azkarAlMasaa',
-      'maghrib',
-      'ishaa',
-      'wetr',
-      'quran',
+    final prefs = await SharedPreferences.getInstance();
+    final dateKey = 'tasks_${_todayYyyyMmDd()}';
+    final savedJson = prefs.getString(dateKey);
+
+    Map<String, dynamic> savedFlags = {};
+    if (savedJson != null) {
+      savedFlags = Map<String, dynamic>.from(jsonDecode(savedJson));
+    }
+
+    final defaultItems = [
+      {'key': 'fajr', 'title': 'صلاة الفجر'},
+      {'key': 'duha', 'title': 'صلاة الضحى'},
+      {'key': 'azkarAlSabah', 'title': 'أذكار الصباح'},
+      {'key': 'duhr', 'title': 'صلاة الظهر'},
+      {'key': 'asr', 'title': 'صلاة العصر'},
+      {'key': 'azkarAlMasaa', 'title': 'أذكار المساء'},
+      {'key': 'maghrib', 'title': 'صلاة المغرب'},
+      {'key': 'ishaa', 'title': 'صلاة العشاء'},
+      {'key': 'wetr', 'title': 'صلاة الوتر'},
+      {'key': 'quran', 'title': 'ورد القرآن اليومي'},
     ];
 
-    tasks.sort((a, b) {
-      final ia = order.indexOf(_taskKeyFromNameOrFallback(a.name));
-      final ib = order.indexOf(_taskKeyFromNameOrFallback(b.name));
-      if (ia == -1 && ib == -1) return a.name.compareTo(b.name);
-      if (ia == -1) return 1;
-      if (ib == -1) return -1;
-      return ia.compareTo(ib);
-    });
+    final tasks = defaultItems.map((item) {
+      final key = item['key']!;
+      final title = item['title']!;
+      final isDone = savedFlags[key] == true || savedFlags[key] == 1;
+      return DailyTaskModel(
+        name: title,
+        keyName: key,
+        isDone: isDone,
+      );
+    }).toList();
 
-    setState(() {
-      _tasks
-        ..clear()
-        ..addAll(tasks);
-    });
-  } on DioException catch (e) {
-    final msg =
-        e.response?.data?['message']?.toString() ?? 'حدث خطأ أثناء تحميل أذكار اليوم';
-    setState(() => _error = msg);
-  } catch (e) {
-    print('Unexpected error: $e');
-    setState(() => _error = 'حدث خطأ غير متوقع');
-  } finally {
-    if (mounted) setState(() => _loading = false);
+    if (mounted) {
+      setState(() {
+        _tasks
+          ..clear()
+          ..addAll(tasks);
+        _loading = false;
+      });
+    }
   }
-}
-
-/// If you don’t have a taskKey field in the model, sorting by key becomes hard.
-/// You can REMOVE sorting completely, or keep a helper like this if names are Arabic.
-/// For now it returns a value that forces alphabetical fallback.
-String _taskKeyFromNameOrFallback(String name) => name;
 
   Future<void> _onToggleDone(int index, bool value) async {
-    // If you have an API for marking done, call it here.
-    // For now: local state only.
-    // setState(() => _tasks[index].isDone = value);
-    print('Toggling task at index $index to isDone=$value');
+    setState(() {
+      _tasks[index].isDone = value;
+    });
 
-    // call DioHelper.patch 
-    try {
-      final task = _tasks[index];
-      final date = _todayYyyyMmDd();
-      print('Updating task "${task.keyName}" to isDone=$value for date: $date');
+    final prefs = await SharedPreferences.getInstance();
+    final dateKey = 'tasks_${_todayYyyyMmDd()}';
 
-      final res = await DioHelper.patch(
-        path: '/tasks',
-        data: {
-          'date': date,
-          'flags': {
-            task.keyName: value ? 1 : 0,
-          },
-        },
-      );
-      print('Update response: ${res.data}');  
-    } catch (e) {
-      print('Failed to update task: $e');
-    }
-    setState(() => _tasks[index].isDone = value);
+    final Map<String, bool> flagsToSave = {
+      for (var t in _tasks) t.keyName: t.isDone,
+    };
+
+    await prefs.setString(dateKey, jsonEncode(flagsToSave));
   }
 
   @override
@@ -177,88 +110,20 @@ String _taskKeyFromNameOrFallback(String name) => name;
                         color: ZekraBackground.gold,
                       ),
                     )
-                  : (_error != null)
-                      ? ListView(
-                          padding: const EdgeInsets.all(16),
-                          children: [
-                            _ZekraCard(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'تعذر تحميل أذكار اليوم',
-                                    style: TextStyle(
-                                      color: ZekraBackground.gold,
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    _error!,
-                                    style: TextStyle(
-                                      color: Colors.white.withOpacity(0.8),
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    height: 48,
-                                    child: ElevatedButton.icon(
-                                      onPressed: _fetchTodayTasks,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: ZekraBackground.gold,
-                                        foregroundColor:
-                                            ZekraBackground.deepGreen,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(16),
-                                        ),
-                                      ),
-                                      icon: const Icon(Icons.refresh),
-                                      label: const Text(
-                                        'إعادة المحاولة',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        )
-                      : (_tasks.isEmpty)
-                          ? ListView(
-                              padding: const EdgeInsets.all(16),
-                              children: [
-                                _ZekraCard(
-                                  child: Text(
-                                    'لا توجد مهام لهذا اليوم',
-                                    style: TextStyle(
-                                      color: Colors.white.withOpacity(0.85),
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.all(14),
-                              itemCount: _tasks.length,
-                              itemBuilder: (context, index) {
-                                return _ZekraCard(
-                                  child: DailyTask(
-                                    task: _tasks[index],
-                                    onChanged: (value) {
-                                      _onToggleDone(index, value ?? false);
-                                    },
-                                  ),
-                                );
-                              },
-                            ),
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(14),
+                      itemCount: _tasks.length,
+                      itemBuilder: (context, index) {
+                        return _ZekraCard(
+                          child: DailyTask(
+                            task: _tasks[index],
+                            onChanged: (value) {
+                              _onToggleDone(index, value ?? false);
+                            },
+                          ),
+                        );
+                      },
+                    ),
             ),
           ),
         ),
