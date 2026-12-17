@@ -2,7 +2,7 @@ name: Deploy Flutter PWA to GitHub Pages
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, master ]
   workflow_dispatch:
 
 permissions:
@@ -22,11 +22,15 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Build web app
-        run: flutter build web --release --base-href "/Zikra/"
+      - name: Find project and Build Web
+        id: build
+        run: |
+          PROJECT_DIR=$(dirname $(find . -name "pubspec.yaml" | head -n 1))
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_OUTPUT
+          cd "$PROJECT_DIR"
+          flutter create . --platforms=web
+          flutter pub get
+          flutter build web --release --base-href "/Zikra/"
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
@@ -34,8 +38,9 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: 'build/web'
+          path: '${{ steps.build.outputs.PROJECT_DIR }}/build/web'
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        
