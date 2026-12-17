@@ -1,0 +1,63 @@
+Use cases (normal user): 
+1. login
+   - email
+   - password
+2. sign up 
+   - email
+   - password
+   - confirm
+   - name 
+3. forget password
+   - code -> sent to his email
+   - go to code screen 
+   - insert the code
+   - if correct ( response like login ) -> access token 
+   - change password screen 
+4. all app is Arabic
+5. list of tasks (daily tasks)	
+   1. check boxes. 
+   2. fetch them from backend. 
+      - request data
+         1. date (e.g. yyyy-mm-dd)
+         2. token          
+      - response data
+         list of objects:
+            3. field name (string) 
+            4. done or not (bool)
+   3. if a future day, I will get error, otherwise I will 
+      always get field names, but done is false. 
+6. on drawer
+   1. tasks of previous days 
+   2. it will be on the same api of the normal tasks, but it will send previous day in the api. 
+   3. statisticks
+   4. log out. 
+
+
+7. Statisticks
+   request: 
+     1. date (yyyy-mm) no days
+     2. token 
+   response: 
+     1. list of objects
+         1. each object has: 
+             1. field name
+             2. count (# of times to do thorugh the month)
+             3. percentage. 
+8. what are the list of objects to be done? 
+   1. prays. (takbert el e7ram -> field name) 
+   2. azkar el sabah
+   3. azkar el masa2
+   4. do7a
+   5. wetr
+   6. werd qour2an (1 s) 
+
+### Forget password logic.
+1 api code -> forget password
+2. if correct 
+  3. change password api 
+     2. password.
+     3. confirm.
+     1. access token.
+
+# external widget 
+- second phase, ykon feh widget bara 3l android btzhr el progress bta3 el users. 
