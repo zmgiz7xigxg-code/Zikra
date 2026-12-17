@@ -145,13 +145,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: 12),
-
-                      // Header (Logo + Title)
                       const _HeaderCard(),
-
                       const SizedBox(height: 16),
-
-                      // Form Card
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -182,8 +177,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                               const SizedBox(height: 14),
-
-                              // Email
                               TextFormField(
                                 controller: _emailController,
                                 keyboardType: TextInputType.emailAddress,
@@ -204,10 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   return null;
                                 },
                               ),
-
                               const SizedBox(height: 12),
-
-                              // Password
                               TextFormField(
                                 controller: _passwordController,
                                 obscureText: _obscure,
@@ -217,24 +207,23 @@ class _LoginScreenState extends State<LoginScreen> {
                                   fontWeight: FontWeight.w700,
                                 ),
                                 cursorColor: ZekraBackground.gold,
-                                decoration:
-                                    _fieldDecoration(
-                                      label: 'كلمة المرور',
-                                      icon: Icons.lock_outline_rounded,
-                                    ).copyWith(
-                                      suffixIcon: IconButton(
-                                        onPressed: () => setState(
-                                          () => _obscure = !_obscure,
-                                        ),
-                                        icon: Icon(
-                                          _obscure
-                                              ? Icons.visibility_off_outlined
-                                              : Icons.visibility_outlined,
-                                          color: ZekraBackground.gold
-                                              .withOpacity(0.75),
-                                        ),
-                                      ),
+                                decoration: _fieldDecoration(
+                                  label: 'كلمة المرور',
+                                  icon: Icons.lock_outline_rounded,
+                                ).copyWith(
+                                  suffixIcon: IconButton(
+                                    onPressed: () => setState(
+                                      () => _obscure = !_obscure,
                                     ),
+                                    icon: Icon(
+                                      _obscure
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      color: ZekraBackground.gold
+                                          .withOpacity(0.75),
+                                    ),
+                                  ),
+                                ),
                                 validator: (value) {
                                   if (value == null || value.trim().isEmpty) {
                                     return 'من فضلك أدخل كلمة المرور';
@@ -243,12 +232,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                 },
                               ),
                               const SizedBox(height: 10),
-
-                              // Forgot password
                               Align(
                                 alignment: Alignment.centerRight,
                                 child: TextButton.icon(
                                   onPressed: _isLoading
                                       ? null
                                       : _goToForgotPassword,
-                                  
+                                  icon: Icon(
+                                    Icons.help_outline_rounded,
+                                    size: 18,
+                                    color: ZekraBackground.gold.withOpacity(0.9),
+                                  ),
+                                  label: Text(
+                                    
