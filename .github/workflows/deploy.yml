@@ -29,7 +29,6 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_OUTPUT
           cd "$PROJECT_DIR"
           flutter create . --platforms=web
-          sed -i 's|</head>|<meta name="google-signin-client_id" content="https://googleusercontent.com"></head>|g' web/index.html
           flutter pub get
           flutter build web --release --base-href "/Zikra/"
 
