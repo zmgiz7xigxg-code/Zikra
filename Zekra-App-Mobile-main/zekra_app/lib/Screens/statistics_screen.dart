@@ -699,7 +699,7 @@ class StatisticsService {
     required String yyyyMm,
   }) async {
     final res = await DioHelper.get(
-      path: '/tasks/month-stats',
+            path: '/statistics',
       query: {'date': yyyyMm},
     );
 
