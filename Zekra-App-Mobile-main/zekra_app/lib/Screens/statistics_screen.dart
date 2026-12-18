@@ -704,16 +704,6 @@ class StatisticsService {
     final year = int.parse(parts[0]);
     final month = int.parse(parts[1]);
 
-    final now = DateTime.now();
-    final daysInMonth = DateTime(year, month + 1, 0).day;
-class StatisticsService {
-  Future<MonthlyStatsResult> fetchMonthlyStats({
-    required String yyyyMm,
-  }) async {
-    final parts = yyyyMm.split('-');
-    final year = int.parse(parts[0]);
-    final month = int.parse(parts[1]);
-
     final prefs = await SharedPreferences.getInstance();
     final daysInMonth = DateTime(year, month + 1, 0).day;
 
