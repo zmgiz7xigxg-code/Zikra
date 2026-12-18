@@ -706,66 +706,59 @@ class StatisticsService {
 
     final now = DateTime.now();
     final daysInMonth = DateTime(year, month + 1, 0).day;
-    final lastDay = (year == now.year && month == now.month)
-        ? now.day
-        : daysInMonth;
+class StatisticsService {
+  Future<MonthlyStatsResult> fetchMonthlyStats({
+    required String yyyyMm,
+  }) async {
+    final parts = yyyyMm.split('-');
+    final year = int.parse(parts[0]);
+    final month = int.parse(parts[1]);
 
-    final Map<String, int> counts = {};
-    final Map<String, String> titles = {};
+    final prefs = await SharedPreferences.getInstance();
+    final daysInMonth = DateTime(year, month + 1, 0).day;
 
-    final futures = <Future<dynamic>>[];
-    for (int d = 1; d <= lastDay; d++) {
+    final defaultItems = [
+      {'key': 'fajr', 'title': 'صلاة الفجر'},
+      {'key': 'duha', 'title': 'صلاة الضحى'},
+      {'key': 'azkarAlSabah', 'title': 'أذكار الصباح'},
+      {'key': 'duhr', 'title': 'صلاة الظهر'},
+      {'key': 'asr', 'title': 'صلاة العصر'},
+      {'key': 'azkarAlMasaa', 'title': 'أذكار المساء'},
+      {'key': 'maghrib', 'title': 'صلاة المغرب'},
+      {'key': 'ishaa', 'title': 'صلاة العشاء'},
+      {'key': 'wetr', 'title': 'صلاة الوتر'},
+      {'key': 'quran', 'title': 'ورد القرآن اليومي'},
+    ];
+
+    final Map<String, int> counts = {
+      for (var item in defaultItems) item['key']!: 0,
+    };
+
+    for (int d = 1; d <= daysInMonth; d++) {
       final dateStr =
           '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
-      futures.add(
-        DioHelper.get(
-          path: '/tasks',
-          query: {'date': dateStr},
-        ).catchError((_) => null),
-      );
-    }
-
-    final responses = await Future.wait(futures);
-
-    for (final res in responses) {
-      if (res == null) continue;
-      final body = res.data;
-      final data = body?['data'];
-      final List list = (data is List)
-          ? data
-          : (data is Map && data['tasks'] is List)
-              ? data['tasks']
-              : (body is List)
-                  ? body
-                  : [];
-
-      for (final raw in list) {
-        if (raw is Map) {
-          final key = (raw['fieldName'] ?? raw['name'] ?? raw['key'] ?? raw['title'] ?? '').toString();
-          final title = (raw['title'] ?? raw['arabicName'] ?? raw['fieldName'] ?? key).toString();
-          final done = raw['done'] == true || raw['isDone'] == true || raw['completed'] == true || raw['status'] == true;
-
-          if (key.isEmpty) continue;
-          titles.putIfAbsent(key, () => title);
-          counts.putIfAbsent(key, () => 0);
-          if (done) {
+      final savedJson = prefs.getString('tasks_$dateStr');
+      if (savedJson != null) {
+        final savedFlags = Map<String, dynamic>.from(jsonDecode(savedJson));
+        for (var item in defaultItems) {
+          final key = item['key']!;
+          if (savedFlags[key] == true || savedFlags[key] == 1) {
             counts[key] = (counts[key] ?? 0) + 1;
           }
         }
       }
     }
 
-    final items = <StatisticsItemModel>[];
-    counts.forEach((key, count) {
+    final items = defaultItems.map((item) {
+      final key = item['key']!;
+      final count = counts[key] ?? 0;
       final pct = daysInMonth > 0 ? (count / daysInMonth) * 100.0 : 0.0;
-      items.add(
-        StatisticsItemModel(
-          fieldName: titles[key] ?? key,
-          count: count,
-          percentage: pct,
-        ),
+      return StatisticsItemModel(
+        fieldName: item['title']!,
+        count: count,
+        percentage: pct,
       );
-    });
+    }).toList();
 
     return MonthlyStatsResult(items: items, monthDays: daysInMonth);
   }
@@ -780,3 +773,4 @@ class MonthlyStatsResult {
   final List<StatisticsItemModel> items;
   final int monthDays;
 }
+    
